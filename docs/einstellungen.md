@@ -17,7 +17,7 @@ Ab otm-bridge 0.18.0. Der Empfänger hat keine Weboberfläche. Eingestellt wird 
 
 Ausgewertet werden die Taster `reset`, `wps` und `phone`, wie bei Gluon. Der FRITZ!WLAN Repeater
 300E hat nur `wps`. Die FRITZ!Box 3390 und 3370 haben keinen davon; dort gilt der WLAN-Taster,
-ebenfalls etwa 10 Sekunden halten: 3390 ab otm-bridge 0.18.5, 3370 ab 0.18.12. Bis dahin
+ebenfalls etwa 10 Sekunden halten: 3390 ab otm-bridge 0.18.5, 3370 ab 0.18.12 (noch nicht im Release, siehe [planung.md](planung.md)). Bis dahin
 (Release vom 01.11.2026) führt an der 3370 kein Taster in den Config-Mode, Name und Position
 lassen sich dort nur mit einem Image mit eigenem SSH-Key setzen ([bauen.md](bauen.md)). Der
 Empfang läuft auch ohne das. OpenWrts eigene Belegung des Reset-Tasters (kurz = Neustart, ab 5 s = Werksreset) ist
@@ -98,7 +98,7 @@ Login steht ein Hinweis darauf.
 | `otm-bridge.location.latitude` / `longitude` | leer | Dezimalgrad, Punkt oder Komma |
 | `otm-bridge.location.altitude` | leer | Meter, freiwillig |
 | `otm-bridge.uplink.wlan_fallback` | `1` | WLAN-Rückfall über 2.4 GHz, nur Dualband-Geräte, siehe [wlan-rueckfall.md](wlan-rueckfall.md) |
-| `otm-bridge.uplink.ssid` / `key` | leer | eigenes 2.4-GHz-WLAN (WPA2) als Uplink, ab 0.19.0, siehe [wlan-rueckfall.md](wlan-rueckfall.md) |
+| `otm-bridge.uplink.ssid` / `key` | leer | eigenes 2.4-GHz-WLAN (WPA2) als Uplink, ab 0.19.0 (noch nicht im Release), siehe [wlan-rueckfall.md](wlan-rueckfall.md) |
 | `otm-bridge.uplink.ssid_prefix` | `Freifunk` | SSID muss so beginnen (Groß-/Kleinschreibung egal) |
 | `otm-bridge.uplink.lan_timeout` / `wlan_timeout` | `90` / `60` | Sekunden bis zum Wechsel bzw. bis DHCP im WLAN |
 | `autoupdater.settings.enabled` | `1` | `0` = keine automatischen Updates |

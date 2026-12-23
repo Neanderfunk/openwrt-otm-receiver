@@ -6,6 +6,8 @@ MQTT-Proxy erreichen. Ab 0.19.0 geht stattdessen auch das **eigene WLAN** (SSID 
 
 ## Eigenes WLAN eintragen (ab 0.19.0)
 
+Noch nicht im Release, siehe [planung.md](planung.md).
+
 ```sh
 uci set otm-bridge.uplink.ssid='MeinWLAN'
 uci set otm-bridge.uplink.key='MeinPasswort'    # weglassen, wenn das Netz offen ist

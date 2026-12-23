@@ -50,7 +50,7 @@ Entsprechend sorgsam damit umgehen.
 
 ## Test (23.12.2026)
 
-In einer VM (OpenWrt 25.12.7, simuliertes WLAN und simulierter USB-Stick), nicht auf echter
+In einer VM ([Skripte](../werkzeug/vm-test/LIESMICH.md), OpenWrt 25.12.7, simuliertes WLAN und simulierter USB-Stick), nicht auf echter
 Hardware: ohne Stick, Stick mit ext4, voller Stick, Abziehen und Stromausfall mitten im
 Schreiben, normaler Neustart. Danach war das Dateisystem jeweils in Ordnung und keine neue Datei
 beschädigt.

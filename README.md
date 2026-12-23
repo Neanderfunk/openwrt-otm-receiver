@@ -146,8 +146,8 @@ Feldanleitung: [docs/cpe510-aufbau.md](docs/cpe510-aufbau.md).
 - Das Gerät schreibt das Image und startet neu, das dauert einige Minuten. Strom nicht ziehen.
 - Kabel an eine beliebige Buchse, auf der es Internet per DHCP gibt, z. B. am Heimrouter.
   Einstellen muss man nichts. Dualband-Geräte wie der WDR3600 holen sich den Uplink notfalls
-  über ein offenes Freifunk-WLAN, ab otm-bridge 0.19.0 auch über das eigene WLAN mit
-  Passwort, siehe [docs/wlan-rueckfall.md](docs/wlan-rueckfall.md).
+  über ein offenes Freifunk-WLAN, ab otm-bridge 0.19.0 (noch nicht im Release)
+  auch über das eigene WLAN mit Passwort, siehe [docs/wlan-rueckfall.md](docs/wlan-rueckfall.md).
 - Nach ein paar Minuten steht das Gerät unter <https://otm.ffnef.de> in der Tabelle, mit
   einem Namen aus Modell und den letzten vier Stellen der MAC, z. B. `WR4300-902f`.
 - Hat das Gerät eine LED für das 5-GHz-Funkteil, blinkt sie bei jedem empfangenen Rahmen:
@@ -240,7 +240,11 @@ Ohne SSH-Key geht das alles auch im Config-Mode. Ist das Gerät gar nicht erreic
 ## Eigene Images bauen
 
 Siehe [docs/bauen.md](docs/bauen.md): Bauen, Optionen, SSH-Keys im Image, Zusatzpakete,
-eigener Update-Server; am Ende, wie wir veröffentlichen.
+eigener Update-Server; am Ende, wie wir veröffentlichen. Mitschnitt auf USB-Stick zum
+Selbstbauen: [docs/capture-usb.md](docs/capture-usb.md).
+
+Was schon im Code steckt, aber noch nicht im Release ist, und was als Nächstes ansteht:
+[docs/planung.md](docs/planung.md).
 
 ## Technik
 
@@ -402,7 +406,7 @@ Einzelheiten: [docs/litebeam-flash-schutz.md](docs/litebeam-flash-schutz.md).
 | `files/common/`, `files/local/` | Dateien fürs Image; `local` ist gitignored (SSH-Keys) |
 | `mgmt-vpn/server/` | Gegenstelle: fastd, dnsmasq, nftables, MQTT-Proxy, Statistik, Grafana |
 | `werkzeug/` | Messwerkzeuge der Testreihen (z. B. `baseline-24h.sh`, schreibt nur nach `/tmp`) |
-| `docs/` | Architektur, Einstellungen und Config-Mode, Gerätekandidaten, Feldanleitung CPE510, LiteBeam-Flash-Schutz, WLAN-Rückfall, Mitschnitt auf USB-Stick, Management-VPN (fastd, Dual-Stack), mt76-Versuch (MediaTek), Testmatrix |
+| `docs/` | Architektur, Einstellungen und Config-Mode, Gerätekandidaten, Feldanleitung CPE510, LiteBeam-Flash-Schutz, WLAN-Rückfall, Mitschnitt auf USB-Stick, Stand und Planung, Management-VPN (fastd, Dual-Stack), mt76-Versuch (MediaTek), Testmatrix |
 | `geraete/` | Config-Backups und Messdaten einzelner Geräte (gitignored) |
 
 ## Lizenz
