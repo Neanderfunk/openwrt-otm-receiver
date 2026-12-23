@@ -146,7 +146,8 @@ Feldanleitung: [docs/cpe510-aufbau.md](docs/cpe510-aufbau.md).
 - Das Gerät schreibt das Image und startet neu, das dauert einige Minuten. Strom nicht ziehen.
 - Kabel an eine beliebige Buchse, auf der es Internet per DHCP gibt, z. B. am Heimrouter.
   Einstellen muss man nichts. Dualband-Geräte wie der WDR3600 holen sich den Uplink notfalls
-  über ein offenes Freifunk-WLAN, siehe [docs/wlan-rueckfall.md](docs/wlan-rueckfall.md).
+  über ein offenes Freifunk-WLAN, ab otm-bridge 0.19.0 auch über das eigene WLAN mit
+  Passwort, siehe [docs/wlan-rueckfall.md](docs/wlan-rueckfall.md).
 - Nach ein paar Minuten steht das Gerät unter <https://otm.ffnef.de> in der Tabelle, mit
   einem Namen aus Modell und den letzten vier Stellen der MAC, z. B. `WR4300-902f`.
 - Hat das Gerät eine LED für das 5-GHz-Funkteil, blinkt sie bei jedem empfangenen Rahmen:
@@ -308,6 +309,7 @@ Proxy.
   offenen Netz, dessen SSID mit „Freifunk“ beginnt (Groß-/Kleinschreibung egal), und holt
   dort per DHCP eine Adresse (Interface `wwan`). Das LAN hat Vorrang: Bekommt es wieder eine
   Adresse, geht das WLAN aus; bricht das WLAN ab, beginnt die Suche von vorn, LAN zuerst.
+  Ab 0.19.0 lässt sich ein eigenes WLAN eintragen (`ssid`, `key`), das zuerst versucht wird.
   Im Normalzustand wird nichts abgefragt, `otm-uplink` wartet auf Ereignisse von netifd.
   Einstellungen in `otm-bridge.uplink` (`wlan_fallback`, `ssid_prefix`, `lan_timeout`,
   `wlan_timeout`), Log unter `logread -e otm-uplink`. Einzelheiten und Testprotokoll:

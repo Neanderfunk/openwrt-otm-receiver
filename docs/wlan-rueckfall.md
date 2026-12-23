@@ -20,7 +20,8 @@ logread -e otm-uplink                           # "uplink via own WLAN 'MeinWLAN
 - Ein Passwort, das `"` und danach `#` enthält, kann wpa_supplicant nicht lesen.
 - Das Passwort steht im Klartext auf dem Gerät. Wer das nicht möchte, nimmt ein Gastnetz.
 - Ein Kabel hat weiter Vorrang: Nach dem Start wartet das Gerät `lan_timeout` Sekunden auf
-  das LAN. Klappt das eigene WLAN nicht, sucht es ein offenes Freifunk-Netz.
+  das LAN. Klappt das eigene WLAN nicht, sucht es ein offenes Freifunk-Netz
+  und bleibt dort, bis diese Verbindung abbricht oder das LAN zurückkommt.
 
 ## Wo es greift
 
@@ -113,7 +114,7 @@ logread -e otm-uplink    # was passiert ist
 
 In einer VM (OpenWrt 25.12.7) mit simulierten Funkteilen (`mac80211_hwsim`), nicht auf echter
 Hardware: WPA2 mit Sonderzeichen in SSID und Passwort, offenes eigenes Netz, falsches und zu
-kurzes Passwort (danach Freifunk), LAN kommt zurück.
+kurzes Passwort (danach Freifunk), LAN kommt zurück, AP des eigenen WLANs fällt aus.
 
 ## Test am WDR3600 (17.10.2026)
 
