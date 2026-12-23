@@ -107,6 +107,7 @@ Besitzer wie unten, danach starten. Liste: Abschnitt "Daten".
 | `/etc/ssh/ssh_host_*_key` | root, 600 | Hostschlüssel | besser erhalten, sonst warnt jeder SSH-Client |
 | `/home/<konto>/.ssh/authorized_keys` | Konto, 600 | Zugänge aller Konten | erhalten |
 | `/etc/network/interfaces` | root, 644 | Netz (siehe Schritt 0) | erhalten oder neu eintragen |
+| `/etc/otm-mgmt/lokal-checkmk.nft` | root, 600 | Firewall-Regel für Port 6559, nennt die Adressen des Checkmk-Servers; `nft.conf` bindet `lokal-*.nft` ein | erhalten; ohne die Datei steht 6559 jedem offen, solange `socat` läuft |
 | `/etc/rc.local` | root, 755 | `socat` für Checkmk (siehe oben) | erhalten |
 | `/etc/nullmailer/remotes` | mail:mail, 600 | Mail-Relay mit Zugang | erhalten |
 | Grafana-Admin | in `/var/lib/grafana/grafana.db` | Anmeldung als Admin | kommt mit der Datenbank; ohne sie `grafana cli admin reset-admin-password` |
@@ -143,7 +144,7 @@ nicht von Hand am Hypervisor.
 | Grafana öffentlich | `https://otm.ffnef.de`, TLS am Reverse-Proxy, der an Port 3000 der VM weiterreicht | Ziel im Proxy anpassen; die Firewall (`nft.conf`) lässt 3000 nur von localhost und dem Proxy-Netz zu |
 | Anmeldung an Grafana | Authentik (OAuth-Client für Grafana, Rückruf auf `https://otm.ffnef.de`) | nichts, solange `root_url` bleibt |
 | Broker OpenTrafficMap | `cits1.opentrafficmap.org:8883`, Bridge nur ausgehend, anonym | nichts |
-| Checkmk | Server holt per Pull (6556, IPv6 über 6559) | Host-Adresse im Checkmk anpassen; Freigaben im Drop-in setzt Ansible |
+| Checkmk | Server holt per Pull direkt auf 6556; 6559 (`socat`) wird nicht gebraucht und ist per `lokal-checkmk.nft` auf den Checkmk-Server beschränkt | Host-Adresse im Checkmk anpassen; Freigaben im Drop-in setzt Ansible |
 
 ## Prüfungen am Ende
 
