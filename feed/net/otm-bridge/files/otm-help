@@ -44,7 +44,13 @@ cat <<EOF
 WLAN-Rueckfall ueber 2.4 GHz, nur Dualband-Geraete (otm-bridge.uplink):
 EOF
 w otm-bridge.uplink.wlan_fallback	"0 = aus" 1
-w otm-bridge.uplink.ssid_prefix		"SSID beginnt so (Gross/Klein egal)" Freifunk
+w otm-bridge.uplink.ssid		"eigenes WLAN, wird zuerst versucht; leer = keins"
+if [ -n "$(uci -q get otm-bridge.uplink.key)" ]; then
+	printf '  %-36s %s\n' otm-bridge.uplink.key "(gesetzt)"
+else
+	w otm-bridge.uplink.key		"Passwort dazu (WPA2, 8 bis 63 Zeichen); leer = offenes Netz"
+fi
+w otm-bridge.uplink.ssid_prefix		"offenes Netz, SSID beginnt so (Gross/Klein egal)" Freifunk
 w otm-bridge.uplink.lan_timeout		"Sekunden ohne DHCP am LAN, dann WLAN" 90
 cat <<EOF
 
@@ -59,6 +65,11 @@ Aendern, z. B. Position teilen:
   uci set otm-bridge.location.share_location=1
   uci set otm-bridge.location.latitude=51.2345
   uci set otm-bridge.location.longitude=6.789
+  uci commit otm-bridge && reload_config
+
+Eigenes 2.4-GHz-WLAN statt LAN (nur Dualband-Geraete):
+  uci set otm-bridge.uplink.ssid='MeinWLAN'
+  uci set otm-bridge.uplink.key='MeinPasswort'
   uci commit otm-bridge && reload_config
 
 Name auf den Karten aendern (nicht der Hostname, der gilt nur fuer DHCP/SSH):

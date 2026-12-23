@@ -2,7 +2,25 @@
 
 Ab otm-bridge 0.17.0. Ein Empfänger, der am Aufstellort kein LAN mit DHCP bekommt, kann sich
 über ein offenes Freifunk-Netz ins Internet verbinden und so den Management-Tunnel und den
-MQTT-Proxy erreichen.
+MQTT-Proxy erreichen. Ab 0.19.0 geht stattdessen auch das **eigene WLAN** (SSID und Passwort).
+
+## Eigenes WLAN eintragen (ab 0.19.0)
+
+```sh
+uci set otm-bridge.uplink.ssid='MeinWLAN'
+uci set otm-bridge.uplink.key='MeinPasswort'    # weglassen, wenn das Netz offen ist
+uci commit otm-bridge
+reload_config
+logread -e otm-uplink                           # "uplink via own WLAN 'MeinWLAN'"
+```
+
+- Ohne SSH-Key geht das im Config-Mode, siehe [einstellungen.md](einstellungen.md).
+- Nur 2.4 GHz und WPA2 (Passwort, 8 bis 63 Zeichen). Netze mit WPA2/WPA3 gemischt gehen über
+  WPA2, reine WPA3-Netze nicht, WPA-Enterprise auch nicht.
+- Ein Passwort, das `"` und danach `#` enthält, kann wpa_supplicant nicht lesen.
+- Das Passwort steht im Klartext auf dem Gerät. Wer das nicht möchte, nimmt ein Gastnetz.
+- Ein Kabel hat weiter Vorrang: Nach dem Start wartet das Gerät `lan_timeout` Sekunden auf
+  das LAN. Klappt das eigene WLAN nicht, sucht es ein offenes Freifunk-Netz.
 
 ## Wo es greift
 
@@ -29,7 +47,8 @@ kennt; der Rückfall nimmt das andere.
              +-----------------------------+
                | ja (binnen lan_timeout)       | nein
                v                               v
-        Uplink LAN                  2.4 GHz: stärkstes offenes Netz,
+        Uplink LAN                  2.4 GHz: eigenes WLAN (ssid), wenn
+                                    eingetragen; sonst stärkstes offenes Netz,
         warten auf "wan down"       SSID beginnt mit ssid_prefix
                |                    verbinden, DHCP auf wwan
                |                               |
@@ -51,10 +70,10 @@ kennt; der Rückfall nimmt das andere.
   Adresse kommt (Ereignis `ifup wan`), geht das WLAN aus.
 - **WLAN bricht ab:** netifd meldet `ifdown wwan` (Verbindungsverlust), die Suche beginnt von
   vorn, LAN zuerst.
-- **Netzwahl:** nur offene Netze (weder `Privacy` noch RSN/WPA im Scan), SSID beginnt mit
+- **Netzwahl:** zuerst das eigene WLAN, wenn `ssid` gesetzt ist. Danach nur offene Netze (weder `Privacy` noch RSN/WPA im Scan), SSID beginnt mit
   `ssid_prefix`, Groß-/Kleinschreibung egal; also z. B. „Freifunk“, „freifunk-xyz“, aber nicht
   „Freifunk verschluesselt“ (verschlüsselt). Unter mehreren gewinnt das stärkste Signal.
-- **Verbinden** per `iw … connect` ohne wpa_supplicant (offene Netze brauchen keinen), dann
+- **Verbinden** per `iw … connect`, beim eigenen WLAN mit Passwort über wpa_supplicant, dann
   DHCP über das netifd-Interface `wwan` (Gerät `wlan24`, `auto 0`, Routen-Metrik 50, Zone
   `wan` der Firewall).
 - **Tunnel:** Nach jedem Wechsel startet fastd neu, sonst hält es an der alten Quelladresse
@@ -68,6 +87,8 @@ uci-defaults ihn an):
 | Option | Vorgabe | Bedeutung |
 |---|---|---|
 | `wlan_fallback` | `1` | `0` schaltet den Rückfall ab |
+| `ssid` | leer | eigenes WLAN, wird zuerst versucht |
+| `key` | leer | Passwort dazu; leer = offenes Netz |
 | `ssid_prefix` | `Freifunk` | SSID muss so beginnen (ohne Gross/Klein) |
 | `lan_timeout` | `90` | Sekunden, die auf DHCP im LAN gewartet wird |
 | `wlan_timeout` | `60` | Sekunden, die auf DHCP im WLAN gewartet wird |
@@ -81,12 +102,18 @@ logread -e otm-uplink    # was passiert ist
 
 ## Grenzen
 
-- Nur offene Netze. Ein verschlüsseltes Netz bräuchte wpa_supplicant (wpad), das im Image
-  fehlt, und Zugangsdaten.
+- `wpa_supplicant` (rund 260 KB) steckt nur in den Images für Geräte mit eigenem
+  2.4-GHz-Radio.
 - „LAN da“ heißt: IPv4 per DHCP auf `wan`. Ein reines IPv6-LAN zählt nicht als LAN.
 - Das Freifunk-Netz muss UDP zur Gegenstelle (fastd, Port 10001) durchlassen; bei
   Neanderfunk ist das so.
 - Der Empfang auf 5.9 GHz läuft unabhängig davon weiter (anderes Radio).
+
+## Test des eigenen WLANs (23.12.2026)
+
+In einer VM (OpenWrt 25.12.7) mit simulierten Funkteilen (`mac80211_hwsim`), nicht auf echter
+Hardware: WPA2 mit Sonderzeichen in SSID und Passwort, offenes eigenes Netz, falsches und zu
+kurzes Passwort (danach Freifunk), LAN kommt zurück.
 
 ## Test am WDR3600 (17.10.2026)
 

@@ -399,6 +399,13 @@ KNAPP="ubnt_litebeam-m5-xw ubnt_nanostation-m-xw ubnt_nanostation-loco-m-xw
 # geraeteuebergreifend), Schreibschutz-Pin ueberall SoC-GPIO 0.
 XW="ubnt_litebeam-m5-xw ubnt_nanostation-m-xw ubnt_nanostation-loco-m-xw
 	ubnt_powerbeam-m5-xw ubnt_bullet-m-xw"
+# Kein eigenes 2.4-GHz-Funkteil neben dem ITS-Radio: ohne wpa_supplicant. Alle
+# anderen bekommen ihn (~260 KB) fuer ein eigenes WLAN als Uplink (otm-uplink)
+OHNE_WPA="$KNAPP tplink_tl-wr2543-v1 avm_fritz300e avm_fritz3390
+	avm_fritz3370-rev2-hynix avm_fritz3370-rev2-micron
+	mikrotik_routerboard-lhg-5nd mikrotik_routerboard-sxt-5nd-r2
+	ubnt_rocket-m ubnt_powerbridge-m ubnt_nanostation-m ubnt_nanostation-loco-m
+	ubnt_bullet-m-ar7240 ubnt_bullet-m-ar7241"
 for prof in $PROFILES; do
 	log "Image $prof"
 	case " $(echo $KNAPP) " in *" $prof "*)
@@ -410,6 +417,7 @@ for prof in $PROFILES; do
 	rm -rf "${OUT:?}/$prof"
 	# Je Board: Ubiquiti XW braucht das Entsperren des Flash (siehe XW oben)
 	PKGS="$IMAGE_PACKAGES"
+	case " $(echo $OHNE_WPA) " in *" $prof "*) ;; *) PKGS="wpa-supplicant-mini $PKGS" ;; esac
 	case " $(echo $XW) :$KMODS_OTM" in *" $prof "*:*otm-spinor-unlock*)
 		PKGS="$PKGS kmod-otm-spinor-unlock" ;;
 	esac

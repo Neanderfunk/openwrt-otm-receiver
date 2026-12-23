@@ -159,6 +159,8 @@ fi
 if ! uci -q get otm-bridge.uplink >/dev/null; then
 	uci set otm-bridge.uplink=uplink
 	uci set otm-bridge.uplink.wlan_fallback=1
+	uci set otm-bridge.uplink.ssid=''
+	uci set otm-bridge.uplink.key=''
 	uci set otm-bridge.uplink.ssid_prefix='Freifunk'
 	uci set otm-bridge.uplink.lan_timeout=90
 	uci set otm-bridge.uplink.wlan_timeout=60

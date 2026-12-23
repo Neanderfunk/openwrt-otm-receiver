@@ -98,6 +98,7 @@ Login steht ein Hinweis darauf.
 | `otm-bridge.location.latitude` / `longitude` | leer | Dezimalgrad, Punkt oder Komma |
 | `otm-bridge.location.altitude` | leer | Meter, freiwillig |
 | `otm-bridge.uplink.wlan_fallback` | `1` | WLAN-Rückfall über 2.4 GHz, nur Dualband-Geräte, siehe [wlan-rueckfall.md](wlan-rueckfall.md) |
+| `otm-bridge.uplink.ssid` / `key` | leer | eigenes 2.4-GHz-WLAN (WPA2) als Uplink, ab 0.19.0, siehe [wlan-rueckfall.md](wlan-rueckfall.md) |
 | `otm-bridge.uplink.ssid_prefix` | `Freifunk` | SSID muss so beginnen (Groß-/Kleinschreibung egal) |
 | `otm-bridge.uplink.lan_timeout` / `wlan_timeout` | `90` / `60` | Sekunden bis zum Wechsel bzw. bis DHCP im WLAN |
 | `autoupdater.settings.enabled` | `1` | `0` = keine automatischen Updates |
