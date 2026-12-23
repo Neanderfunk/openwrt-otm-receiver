@@ -11,7 +11,7 @@ define Package/otm-capture-usb
   CATEGORY:=Utilities
   TITLE:=Save received C-ITS frames as pcap on a USB stick (FAT)
   # nur Laufzeit-Abhaengigkeiten, fertig aus dem Release-Repo
-  EXTRA_DEPENDS:=otm-bridge (>=0.20.0), kmod-usb-storage (>=5), kmod-fs-vfat (>=5), dosfstools
+  EXTRA_DEPENDS:=otm-bridge (>=0.20.0), kmod-usb-storage (>=5), kmod-fs-vfat (>=5), dosfstools (>=4)
   PKGARCH:=all
 endef
 

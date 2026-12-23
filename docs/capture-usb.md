@@ -5,7 +5,8 @@ USB-Stick, auch ohne Netz. Es ist **nicht** in den fertigen Images, man baut es 
 (ab otm-bridge 0.20.0, Gerät mit USB-Anschluss):
 
 ```
-OTM_AUTOUPDATER=0 OTM_EXTRA_PACKAGES="otm-capture-usb" ./build.sh
+OWRT_VER=25.12.4 PROFILES="tplink_tl-wdr3600-v1" \
+  OTM_AUTOUPDATER=0 OTM_EXTRA_PACKAGES="otm-capture-usb" ./build.sh
 ```
 
 Ohne `OTM_AUTOUPDATER=0` ersetzt das nächste Update das Image durch das normale, und das Paket
