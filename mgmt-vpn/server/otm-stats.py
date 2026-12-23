@@ -81,6 +81,9 @@ RASTER_LON = 0.0007                  # ~50 m Ost-West bei 50 Grad Nord
 VMBASE = 'http://127.0.0.1:8428'
 VM = VMBASE + '/write'
 STATE = os.path.join(os.environ.get('STATE_DIRECTORY', '/var/lib/otm-stats'), 'namen.json')
+OFFLINE_STATE = os.path.join(os.path.dirname(STATE), 'offline.json')
+offline_gesichert = {}           # zuletzt geschriebener Stand von offline_seit
+fehler_log = [0.0]               # letzte protokollierte unlesbare Nachricht
 namen = {}                       # mac -> aktueller Name
 umbenannt = {}                   # alter Name -> neuer (retained Reste des alten ignorieren)
 mqtt_client = None               # zum Loeschen retained Reste unter otm/<alter Name>/
@@ -97,7 +100,8 @@ gesundheit = {}                  # node -> (zeit, {feld: wert}) aus otm/<node>/h
 probleme = {}                    # node -> (zeit, text) aus otm/<node>/problem
 PROBLEM_MAX = 3 * 3600           # Knoten meldet stuendlich; laenger still: nicht mehr zeigen
 GESUND_MAX = 300                 # aeltere Health-Werte nicht weiterschreiben (offline != taub)
-offline_seit = {}                # node -> Zeitpunkt der Offline-Meldung (seit Start von otm-stats)
+offline_seit = {}                # node -> Zeitpunkt der Offline-Meldung; in OFFLINE_STATE, damit die
+                                 # Frist einen Neustart von otm-stats uebersteht
 OFFLINE_MAX = 86400              # laenger offline: nicht mehr fortschreiben (faellt aus den Tabellen)
 stunde = {'id': None}             # laufende Stunde: Fahrzeuge gesamt und je Empfaenger
 FAHRZEUG = range(1, 12)          # ETSI StationType: 1 Fussgaenger .. 11 Tram; 15 = RSU
@@ -159,6 +163,17 @@ def lpv(f):
 	return ('%.5f' % (round(lat / RASTER_LAT) * RASTER_LAT), '%.5f' % (round(lon / RASTER_LON) * RASTER_LON)), fz
 
 def on_message(c, u, m):
+	"""Jeder im Tunnelnetz darf senden: Eine unlesbare Nachricht darf den
+	Netzwerk-Thread von paho nicht beenden (otm-stats liefe sonst mit
+	eingefrorenen Zaehlern weiter). Hoechstens eine Zeile je Minute ins Log."""
+	try:
+		nachricht(m)
+	except Exception as e:
+		if time.time() - fehler_log[0] > 60:
+			fehler_log[0] = time.time()
+			print('unlesbare Nachricht %r: %r' % (m.topic[:80], e), flush=True)
+
+def nachricht(m):
 	t = m.topic.split('/')
 	if len(t) == 3 and t[1] in umbenannt and t[2] not in ('info', 'build'):
 		return
@@ -171,6 +186,10 @@ def on_message(c, u, m):
 				standorte.pop(t[1], None)   # leer = nicht (mehr) geteilt
 		return
 	if len(t) == 3 and t[0] == 'otm' and t[2] == 'problem':
+		# retained = Altbestand beim Verbinden, Alter unbekannt (oft Wochen). Wer
+		# das Problem noch hat, meldet es binnen einer Stunde von selbst wieder
+		if m.retain and m.payload:
+			return
 		with lock:
 			try:
 				probleme[t[1]] = (time.time(), str(json.loads(m.payload)['problem'])[:120])
@@ -230,7 +249,7 @@ def on_message(c, u, m):
 				offen[k][1].add(node)
 		elif art == 'stats':
 			try:
-				gauges[('node_uptime', node)] = json.loads(m.payload)['rbt']
+				gauges[('node_uptime', node)] = int(json.loads(m.payload)['rbt'])
 			except Exception:
 				pass
 		elif art == 'status':
@@ -257,6 +276,25 @@ def namen_laden():
 		umbenannt.update(z.get('umbenannt', {}))
 	except Exception:
 		pass
+
+def offline_laden():
+	try:
+		offline_seit.update({str(n): float(t) for n, t in json.load(open(OFFLINE_STATE)).items()})
+	except Exception:
+		pass
+
+def offline_speichern(stand):
+	"""Nur bei Aenderung schreiben (Aufruf jede Minute)."""
+	global offline_gesichert
+	if stand == offline_gesichert:
+		return
+	try:
+		with open(OFFLINE_STATE + '.neu', 'w') as f:
+			json.dump(stand, f, indent=1, sort_keys=True)
+		os.replace(OFFLINE_STATE + '.neu', OFFLINE_STATE)
+		offline_gesichert = stand
+	except Exception as e:
+		print('Zustand:', e, flush=True)
 
 def namen_speichern():
 	try:
@@ -361,8 +399,9 @@ def db_umbenennen(alt, neu, warten=0):
 		print('umbenennen %s -> %s gescheitert: %s' % (alt, neu, e), flush=True)
 
 def esc(v):
-	"""Tag-Wert fuer das Influx-Line-Protokoll."""
-	return v.replace('\\', '').replace(' ', '\\ ').replace(',', '\\,').replace('=', '\\=')
+	"""Tag-Wert fuer das Influx-Line-Protokoll. Steuerzeichen raus: ein
+	Zeilenumbruch begaenne eine neue Zeile, also fremde Messwerte."""
+	return re.sub(r'[\x00-\x1f\x7f]', '', v).replace('\\', '').replace(' ', '\\ ').replace(',', '\\,').replace('=', '\\=')
 
 def auswerten():
 	now = time.time()
@@ -452,10 +491,15 @@ def auswerten():
 		weg = {n for n, t in offline_seit.items() if now - t > OFFLINE_MAX}
 		werte = list(zaehler.items()) + [(k, v) for k, v in gauges.items()
 		                                 if not (k[0] in ('node_online', 'node_uptime') and k[1] in weg)]
-		fw = {n: dict(f) for n, f in firmware.items() if n not in weg}
+		probl = {n: p for n, (z, p) in probleme.items() if now - z < PROBLEM_MAX}
+		# Firmware nur zu Empfaengern mit Status oder aktuellem Problem: die
+		# retained build-Meldung eines Geraets, das nie empfing, bliebe sonst ewig
+		fw = {n: dict(f) for n, f in firmware.items()
+		      if n not in weg and (('node_online', n) in gauges or n in probl)}
 		orte = {n: o for n, o in standorte.items() if n not in weg}
 		gesund = {n: dict(w) for n, (z, w) in gesundheit.items() if now - z < GESUND_MAX}
-		probl = {n: p for n, (z, p) in probleme.items() if now - z < PROBLEM_MAX}
+		offline = dict(offline_seit)
+	offline_speichern(offline)
 	ts = int(now) * 10**9
 	zeilen = []
 	for (metrik, label), wert in werte:
@@ -463,9 +507,9 @@ def auswerten():
 			tag = ',n=' + label
 		elif metrik in ('pos', 'pos_union', 'speed_sum', 'speed_n', 'speed_node_sum', 'speed_node_n'):
 			n, (lat, lon) = label
-			tag = (',node=' + n.replace(' ', '_').replace(',', '_') if n else '') + ',lat=%s,lon=%s' % (lat, lon)
+			tag = (',node=' + esc(n) if n else '') + ',lat=%s,lon=%s' % (lat, lon)
 		elif label:
-			tag = ',node=' + label.replace(' ', '_').replace(',', '_')
+			tag = ',node=' + esc(label)
 		else:
 			tag = ''
 		zeilen.append('otm%s %s=%s %d' % (tag, metrik, round(wert, 1) if isinstance(wert, float) else wert, ts))
@@ -531,6 +575,7 @@ def main():
 			os.chown(f, d.st_uid, d.st_gid)
 		return
 	namen_laden()
+	offline_laden()
 	global mqtt_client
 	c = mqtt_client = mqtt.Client(client_id='otm-stats')
 	c.on_message = on_message

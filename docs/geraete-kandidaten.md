@@ -38,7 +38,7 @@ spezifiziert. Wie viel bei 5.9 GHz verloren geht, muss man je Gerät messen
 | TP-Link TL-WDR4900 v2 | AR9580 | ?/8 | ✔ (ath79) | | | QCA9558-Platine, 5 GHz ebenfalls AR9580 (PCI 168c:0033); im Release ab 20.10.2026 |
 | TP-Link TL-WDR4310 v1, Mercury MW4530R v1 | AR9580 | 128/8 | ✔ | ~0 | nicht abgefragt | Schwester bzw. Klon des WDR4300 |
 | Enterasys WS-AP3710i | AR9590, 3x3 | 256/32 | ✔ (mpc85xx) | 75 | 29 €/Stück (Posten mit 30+) | Enterprise-AP, PoE; WS-AP3705i ✔ (6 Knoten), WS-AP3715i in 21.02.7 nur snapshot |
-| Aerohive HiveAP-330 | AR9390 (mPCIe) | 256/64 | ✔ (mpc85xx) | 49 | keins | HiveAP-121: AR9382, ✔ (ath79-nand), 12 Knoten |
+| Aerohive HiveAP-330 | AR9390 (mPCIe) | 256/64 | ✔ (mpc85xx) | 49 | keins | HiveAP-121: AR9382, ✔ (ath79-nand), 12 Knoten, im Feld (Dezember 2026) |
 | Netgear WNDR3700 v1/v2, WNDR3800 | AR9220 | 64–128/8–16 | ✔ | ~60 | WNDR3700 8–25 € (10) | ältere 802.11n-Generation; v4 und WNDR4300 mit AR9580 (NAND) |
 | Netgear WNDR4300 v2, WNDR4500 v3 | AR9580 (SoC QCA9563 nur 2.4 GHz) | 128/NAND | ✔ | ~0 | nicht abgefragt | |
 | TP-Link TL-WDR3500 v1 | AR9582 | 128/8 | ✔ | 34 | Einzelstück | |
@@ -49,7 +49,7 @@ spezifiziert. Wie viel bei 5.9 GHz verloren geht, muss man je Gerät messen
 | Buffalo WZR-HP-AG300H / WZR-600DHP | AR9220 | 128/32 | ✔ | 6 | nicht abgefragt | im Release ab 21.10.2026 |
 | Meraki MR16, Open-Mesh MR900 v1/v2 | AR9220 · AR9580 | 64/16 · 128/16 | ✔ | 4 · 5 | nicht abgefragt | selten |
 | Linksys EA4500 v3, EnGenius ESR900 | AR9580 | 128 | ✘ (erst ab 22.03 bzw. 15.05/später) | ~0 | nicht abgefragt | |
-| Extreme Networks WS-AP3825i | AR9590 und QCA9890 | 256/64 | | 39 | nicht abgefragt | nur der AR9590 läuft mit ath9k, der QCA9890 mit ath10k |
+| Extreme Networks WS-AP3825i | AR9590 und QCA9890 | 256/64 | | 39 | nicht abgefragt | im Feld (Dezember 2026); nur der AR9590 läuft mit ath9k, der QCA9890 mit ath10k |
 | TP-Link TL-WR2543ND v1 | AR9380 | 64/8 | | 13 | nicht abgefragt | |
 | HPE MSM460 | 2x AR9390 (mPCIe) | 256/NAND | | 8 | nicht abgefragt | |
 | Fortinet FAP-220-B · FAP-221-B | AR9220 · AR9382 | 64/16 | | | nicht abgefragt | selten |
@@ -69,7 +69,7 @@ spezifiziert. Wie viel bei 5.9 GHz verloren geht, muss man je Gerät messen
 | Ubiquiti NanoBeam M5 (XW) | AR9342 | 64/8 | ✘ (25.12.4: ✔, ungetestet) | 2 | keins | Image `ubnt_nanostation-loco-m-xw` (OpenWrt: dasselbe Gerät für NanoBeam M5, PowerBeam M5 300, AirGrid M5 HP) |
 | Ubiquiti PowerBeam M5 (XW) | AR9342 | 64/8 | ✘ (25.12.4: ✔, ungetestet) | 2 | keins | Image `ubnt_powerbeam-m5-xw` |
 | Ubiquiti AirGrid M5 (XM) | AR9280 | 32/8 | ✘ | – | nicht abgefragt | |
-| MikroTik SXT Lite5, LHG 5 | AR9344 | 64/16–NAND | ✘ (erst ab 22.03/23.05) | – | nicht abgefragt | werden noch neu verkauft |
+| MikroTik SXT Lite5, LHG 5 | AR9344 | 64/16–NAND | ✘ (erst ab 22.03/23.05) | – | nicht abgefragt | werden noch neu verkauft; SXT Lite5 im Feld (seit November 2026) |
 | Aruba AP-175 | 2x AR9220 | 128/16 | | | nicht abgefragt | Outdoor-Schwester des AP-105 |
 
 \* Die Gluon-Modellnamen der Ubiquiti-M-Serie („Nanostation M (XW)“, „Loco M (XW)“,

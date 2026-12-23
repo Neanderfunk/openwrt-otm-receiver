@@ -121,6 +121,7 @@ Repo installieren (fastd-, mosquitto-, dnsmasq-, nft- und systemd-Dateien, Dashb
 | `/var/lib/victoria-metrics` | 18 MB | alle Zeitreihen seit 10.10.2026, Aufbewahrung 24 Monate | Grafana beginnt leer; die Frames liegen bei OpenTrafficMap, aber nicht unsere Statistik |
 | `/var/lib/grafana/grafana.db` | 3 MB | Benutzer, Admin-Passwort, Einstellungen; die Dashboards kommen aus Dateien | Benutzer und Admin-Passwort neu |
 | `/var/lib/private/otm-stats/namen.json` | 1 KB | Zuordnung MAC zu Name (Umbenennen) | lernt otm-stats neu; nur eine Umbenennung, die genau in die Lücke fällt, wird nicht zusammengeführt |
+| `/var/lib/private/otm-stats/offline.json` | 1 KB | seit wann welche Station offline ist | länger Abgemeldete stehen noch einmal 24 Stunden als offline im Grafana |
 | `/var/lib/mosquitto/mosquitto.db` | 7 KB | retained Nachrichten (`its/<node>/status`, `otm/<node>/…`) | füllen die Empfänger beim nächsten Verbinden neu; abgebaute Stationen tauchen nicht wieder auf |
 | `/var/lib/misc/dnsmasq-otm.leases` | 1 KB | Tunnel-Adressen und Namen `<knoten>.otm` | vergibt dnsmasq neu, Namen sind nach der nächsten Lease-Erneuerung zurück |
 
@@ -129,6 +130,10 @@ Sicherung dieser Pfade gibt es nicht; ob der Hypervisor die VM sichert, steht hi
 Für VictoriaMetrics ginge ein Snapshot über die Verwaltungsfunktion (Schlüssel in `/etc/default/victoria-metrics`).
 
 ## Abhängigkeiten außerhalb der VM
+
+Portweiterleitungen, NDP und der Reverse-Proxy samt Zertifikat stehen am Hypervisor und kommen
+aus der Ansible-Rolle `pve_vorbau` (dort `vorbau/vms/wgiot.yml`). Änderungen dort eintragen,
+nicht von Hand am Hypervisor.
 
 | Was | Wo | Bei neuer IP oder neuer Maschine |
 | --- | --- | --- |
