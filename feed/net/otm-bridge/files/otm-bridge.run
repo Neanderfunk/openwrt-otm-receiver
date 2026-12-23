@@ -194,6 +194,15 @@ case "$broker" in mqtt://*)
 	esac
 	set -- "$@" -L "$loc" -H ;;
 esac
+# Mitschnitt auf USB-Stick (Zusatzpaket otm-capture-usb): Die Bridge sammelt nur
+# in tmpfs, auf den Stick schreibt otm-capture
+if [ -x /usr/sbin/otm-capture ] && [ "$(uci -q get otm-capture.main.enabled)" = 1 ]; then
+	d=/tmp/otm-capture
+	mkdir -p "$d"
+	for f in "$d"/*.part; do [ -f "$f" ] && mv "$f" "${f%.part}.pcap"; done
+	set -- "$@" -w "$d" -r "$(uci -q get otm-capture.main.interval || echo 900)" \
+		-k "$(uci -q get otm-capture.main.buffer_kb || echo 4096)"
+fi
 [ "$verbose" -ge 1 ] 2>/dev/null && set -- "$@" -v
 [ "$verbose" -ge 2 ] 2>/dev/null && set -- "$@" -v
 exec /usr/bin/otm-bridge "$@"

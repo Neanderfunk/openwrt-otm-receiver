@@ -24,7 +24,7 @@ start_service() {
 	procd_set_param respawn 3600 10 0
 	procd_set_param stdout 1
 	procd_set_param stderr 1
-	procd_set_param file /etc/config/otm-bridge
+	procd_set_param file /etc/config/otm-bridge /etc/config/otm-capture
 	procd_close_instance
 
 	# Optional local mirror into tmpfs. -C/-W without -G: tcpdump ignores
@@ -65,5 +65,5 @@ stop_service() {
 }
 
 service_triggers() {
-	procd_add_reload_trigger "otm-bridge"
+	procd_add_reload_trigger "otm-bridge" "otm-capture"
 }

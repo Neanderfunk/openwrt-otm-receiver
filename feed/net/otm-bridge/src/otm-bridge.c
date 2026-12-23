@@ -33,6 +33,7 @@
  * <node> defaults to the capture interface MAC as 12 lowercase hex chars.
  */
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pcap.h>
@@ -42,11 +43,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <syslog.h>
 #include <time.h>
 #include <unistd.h>
 
-#define OTM_BRIDGE_VERSION "0.19.0"
+#define OTM_BRIDGE_VERSION "0.20.0"
 
 static struct mosquitto *mosq;
 static pcap_t *pc;
@@ -82,6 +84,106 @@ static const char *cap_iface = "mon0";
 static int verbose;
 static unsigned long pkt_published;
 static unsigned long pkt_pcap_err;
+
+/* -w DIR: empfangene Frames (mit Radiotap) zusaetzlich als pcap in DIR sammeln,
+ * gedacht fuer tmpfs; otm-capture-usb traegt fertige Dateien auf einen Stick.
+ * Offene Datei: *.part, fertig: *.pcap. Neue Datei nach -r Sekunden oder einem
+ * Viertel von -k; insgesamt nie mehr als -k KB, aelteste zuerst weg. */
+static const char *dump_dir;
+static int dump_secs = 900;
+static long dump_total_kb = 4096;
+static pcap_dumper_t *dumper;
+static pthread_mutex_t dump_lock = PTHREAD_MUTEX_INITIALIZER;
+static char dump_name[320];           /* ohne Endung */
+static char dump_node[64];
+static struct timespec dump_start;
+static int dump_ende;
+
+static int dump_filter(const struct dirent *d)
+{
+	size_t l = strlen(d->d_name);
+	return l > 5 && !strcmp(d->d_name + l - 5, ".pcap");
+}
+
+/* Platz schaffen: fertige Dateien auf hoechstens drei Viertel von -k */
+static void dump_trim(void)
+{
+	struct dirent **e;
+	char p[600];
+	struct stat st;
+	long long sum = 0;
+	int n = scandir(dump_dir, &e, dump_filter, alphasort);
+	if (n < 0)
+		return;
+	for (int i = n - 1; i >= 0; i--) {
+		snprintf(p, sizeof(p), "%s/%s", dump_dir, e[i]->d_name);
+		if (stat(p, &st) == 0) {
+			sum += st.st_size;
+			if (sum > dump_total_kb * 1024LL * 3 / 4)
+				unlink(p);
+		}
+		free(e[i]);
+	}
+	free(e);
+}
+
+/* unter dump_lock */
+static void dump_close(void)
+{
+	char a[340], b[340];
+	if (!dumper)
+		return;
+	pcap_dump_close(dumper);
+	dumper = NULL;
+	snprintf(a, sizeof(a), "%s.part", dump_name);
+	snprintf(b, sizeof(b), "%s.pcap", dump_name);
+	rename(a, b);
+	dump_trim();
+}
+
+static void dump_packet(const struct pcap_pkthdr *h, const u_char *bytes)
+{
+	static int gemeldet;
+	pthread_mutex_lock(&dump_lock);
+	if (!dumper && !dump_ende) {
+		char a[340], z[24];
+		time_t t = time(NULL);
+		struct tm tm;
+		gmtime_r(&t, &tm);
+		strftime(z, sizeof(z), "%Y%m%d-%H%M%S", &tm);
+		snprintf(dump_name, sizeof(dump_name), "%s/%s-%s", dump_dir, z, dump_node);
+		snprintf(a, sizeof(a), "%s.part", dump_name);
+		dumper = pcap_dump_open(pc, a);
+		clock_gettime(CLOCK_MONOTONIC, &dump_start);
+		if (!dumper && !gemeldet++)
+			syslog(LOG_WARNING, "capture: %s", pcap_geterr(pc));
+	}
+	if (dumper) {
+		pcap_dump((u_char *)dumper, h, bytes);
+		if (pcap_dump_ftell(dumper) >= dump_total_kb * 1024 / 4)
+			dump_close();
+	}
+	pthread_mutex_unlock(&dump_lock);
+}
+
+/* jede Sekunde aus dem stats-Thread: auf stillem Kanal kommt pkt_handler nicht dran */
+static void dump_tick(int ende)
+{
+	struct timespec now;
+	if (!dump_dir)
+		return;
+	pthread_mutex_lock(&dump_lock);
+	if (ende)
+		dump_ende = 1;
+	if (dumper) {
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		if (ende || now.tv_sec - dump_start.tv_sec >= dump_secs)
+			dump_close();
+		else
+			pcap_dump_flush(dumper);
+	}
+	pthread_mutex_unlock(&dump_lock);
+}
 
 static void on_signal(int s)
 {
@@ -294,8 +396,10 @@ static void *stats_thread(void *arg)
 	struct timespec ok, now;
 	clock_gettime(CLOCK_MONOTONIC, &ok);
 	while (running) {
-		for (int i = 0; i < STATS_INTERVAL && running; i++)
+		for (int i = 0; i < STATS_INTERVAL && running; i++) {
 			sleep(1);
+			dump_tick(0);
+		}
 		if (running && mqtt_up) {
 			publish_stats(mosq);
 			if (health)
@@ -306,9 +410,11 @@ static void *stats_thread(void *arg)
 			ok = now;
 		else if (giveup > 0 && now.tv_sec - ok.tv_sec > giveup) {
 			syslog(LOG_WARNING, "no broker connection for %d s, exiting", giveup);
+			dump_tick(1);
 			_exit(3);
 		}
 	}
+	dump_tick(1);
 	return NULL;
 }
 
@@ -474,6 +580,8 @@ static void pkt_handler(u_char *ud, const struct pcap_pkthdr *h, const u_char *b
 {
 	(void)ud;
 	pkt_captured++;
+	if (dump_dir)
+		dump_packet(h, bytes);
 	if (!mosq) return;
 	unsigned int rt = radiotap_len(bytes, h->caplen);
 	const u_char *frame = bytes + rt;
@@ -509,6 +617,9 @@ static void usage(void)
 	    "  -G COMMIT  image commit for otm/<node>/build\n"
 	    "  -L LOC     \"lat,lon[,alt]\" retained to otm/<node>/location, \"\" clears it\n"
 	    "  -H         receiver health to otm/<node>/health every 60 s\n"
+	    "  -w DIR     also collect received frames as pcap files in DIR (tmpfs)\n"
+	    "  -r SECS    with -w: start a new file after SECS (default 900)\n"
+	    "  -k KB      with -w: keep at most KB in DIR, oldest dropped (default 4096)\n"
 	    "  -E REASON  no capture: report REASON retained to otm/<node>/problem\n"
 	    "             (plain mqtt:// only, needs -n) and exit\n"
 	    "  -f         stay in foreground\n");
@@ -523,7 +634,7 @@ int main(int argc, char **argv)
 	int foreground          = 0;
 
 	int opt;
-	while ((opt = getopt(argc, argv, "i:b:n:c:s:x:V:G:L:E:Hvfh")) != -1) {
+	while ((opt = getopt(argc, argv, "i:b:n:c:s:x:V:G:L:E:w:r:k:Hvfh")) != -1) {
 		switch (opt) {
 		case 'i': cap_iface   = optarg; break;
 		case 'b': broker_uri  = optarg; break;
@@ -537,6 +648,9 @@ int main(int argc, char **argv)
 		case 'L': location      = optarg; break;
 		case 'H': health        = 1;      break;
 		case 'E': problem       = optarg; break;
+		case 'w': dump_dir      = optarg; break;
+		case 'r': dump_secs     = atoi(optarg); break;
+		case 'k': dump_total_kb = atol(optarg); break;
 		case 'f': foreground  = 1;      break;
 		case 'h':
 		default:  usage(); return opt == 'h' ? 0 : 1;
@@ -547,6 +661,17 @@ int main(int argc, char **argv)
 		fprintf(stderr, "failed to derive node id from a MAC address; pass -n\n");
 		return 1;
 	}
+
+	if (dump_secs < 10)
+		dump_secs = 10;
+	if (dump_total_kb < 256)
+		dump_total_kb = 256;
+	/* Knotenname im Dateinamen: nur, was FAT vertraegt */
+	snprintf(dump_node, sizeof(dump_node), "%s", node_id);
+	for (char *q = dump_node; *q; q++)
+		if (!((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') ||
+		      (*q >= 'A' && *q <= 'Z') || *q == '-'))
+			*q = '_';
 
 	char host[128];
 	int port = 8883, tls = 1;

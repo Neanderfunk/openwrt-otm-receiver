@@ -402,7 +402,7 @@ Einzelheiten: [docs/litebeam-flash-schutz.md](docs/litebeam-flash-schutz.md).
 | `files/common/`, `files/local/` | Dateien fürs Image; `local` ist gitignored (SSH-Keys) |
 | `mgmt-vpn/server/` | Gegenstelle: fastd, dnsmasq, nftables, MQTT-Proxy, Statistik, Grafana |
 | `werkzeug/` | Messwerkzeuge der Testreihen (z. B. `baseline-24h.sh`, schreibt nur nach `/tmp`) |
-| `docs/` | Architektur, Einstellungen und Config-Mode, Gerätekandidaten, Feldanleitung CPE510, LiteBeam-Flash-Schutz, WLAN-Rückfall, Management-VPN (fastd, Dual-Stack), mt76-Versuch (MediaTek), Testmatrix |
+| `docs/` | Architektur, Einstellungen und Config-Mode, Gerätekandidaten, Feldanleitung CPE510, LiteBeam-Flash-Schutz, WLAN-Rückfall, Mitschnitt auf USB-Stick, Management-VPN (fastd, Dual-Stack), mt76-Versuch (MediaTek), Testmatrix |
 | `geraete/` | Config-Backups und Messdaten einzelner Geräte (gitignored) |
 
 ## Lizenz

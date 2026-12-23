@@ -77,6 +77,7 @@ OTM_AUTOUPDATER_SIGNATURES="${OTM_AUTOUPDATER_SIGNATURES:-}"
 OTM_VERSION="${OTM_VERSION:-$(date -u +%Y%m%d%H%M)}"
 # Zusaetzliche Pakete ins Image (Leerzeichen-getrennt, "-paket" nimmt eines
 # heraus), z. B. fuer Geraete mit Platz: OTM_EXTRA_PACKAGES="tcpdump-mini htop".
+# Mitschnitt auf USB-Stick: OTM_EXTRA_PACKAGES="otm-capture-usb", docs/capture-usb.md.
 # EXTRA_PACKAGES geht auch.
 OTM_EXTRA_PACKAGES="${OTM_EXTRA_PACKAGES:-${EXTRA_PACKAGES:-}}"
 case "$OTM_MQTT" in proxy|direct|auto) ;; *)
@@ -176,7 +177,7 @@ log "feeds update/install"
 # von otm-bridge nach, der Bau bricht dann an fehlendem pcap.h ab
 ./scripts/feeds install -p base mac80211 wireless-regdb libpcap >/dev/null
 [ "$MT76" = 1 ] && ./scripts/feeds install -p base mt76 >/dev/null
-./scripts/feeds install -p otm otm-bridge otm-mgmt-vpn otm-autoupdater >/dev/null
+./scripts/feeds install -p otm otm-bridge otm-mgmt-vpn otm-autoupdater otm-capture-usb >/dev/null
 # Flash-Entsperren fuer den LiteBeam M5 XW, braucht Kernel 5.9+ (nicht 21.02)
 KMODS_OTM=""
 case "$OWRT_VER" in 2[3-9].*) KMODS_OTM="otm-spinor-unlock"
@@ -235,6 +236,7 @@ CONFIG_PACKAGE_wireless-regdb=m
 CONFIG_PACKAGE_otm-bridge=m
 CONFIG_PACKAGE_otm-mgmt-vpn=m
 CONFIG_PACKAGE_otm-autoupdater=m
+CONFIG_PACKAGE_otm-capture-usb=m
 EOF
 for k in $KMODS_OTM; do echo "CONFIG_PACKAGE_kmod-$k=m" >> .config; done
 if [ "$MT76" = 1 ]; then
@@ -248,12 +250,12 @@ make defconfig >/dev/null
 log "baue mac80211, wireless-regdb, otm-bridge, otm-mgmt-vpn (-j$JOBS)"
 MT76_PKG=""
 [ "$MT76" = 1 ] && MT76_PKG=mt76
-for p in mac80211 wireless-regdb otm-bridge otm-mgmt-vpn otm-autoupdater $KMODS_OTM $MT76_PKG; do
+for p in mac80211 wireless-regdb otm-bridge otm-mgmt-vpn otm-autoupdater otm-capture-usb $KMODS_OTM $MT76_PKG; do
 	make "package/$p/clean" >/dev/null 2>&1 || true
 done
 make -j"$JOBS" package/mac80211/compile package/wireless-regdb/compile \
 	package/otm-bridge/compile package/otm-mgmt-vpn/compile \
-	package/otm-autoupdater/compile $(for k in $KMODS_OTM $MT76_PKG; do echo package/$k/compile; done) \
+	package/otm-autoupdater/compile package/otm-capture-usb/compile $(for k in $KMODS_OTM $MT76_PKG; do echo package/$k/compile; done) \
 	> "$BUILD/sdk-build.log" 2>&1 ||
 	die "SDK-Build fehlgeschlagen, siehe $BUILD/sdk-build.log"
 
@@ -274,7 +276,7 @@ case "$OWRT_VER" in
 esac
 mkdir -p "$PKGDIR"
 find "$SDK/bin" \( -name '*.ipk' -o -name '*.apk' \) \
-	\( -name "kmod-*" -o -name "wireless-regdb*" -o -name "otm-bridge*" -o -name "otm-mgmt-vpn*" -o -name "otm-autoupdater*" -o -name "mt76-test*" \) -exec cp {} "$PKGDIR/" \;
+	\( -name "kmod-*" -o -name "wireless-regdb*" -o -name "otm-bridge*" -o -name "otm-mgmt-vpn*" -o -name "otm-autoupdater*" -o -name "otm-capture-usb*" -o -name "mt76-test*" \) -exec cp {} "$PKGDIR/" \;
 # kein grep -q: endet es beim ersten Treffer, bekommt ls SIGPIPE, und mit
 # pipefail scheitert die Pruefung trotz Treffer (lantiq 14.10.)
 ls "$PKGDIR" | grep -E -e "-${OTM_RELEASE}_|-r${OTM_RELEASE}\.apk\$" >/dev/null || die "keine Pakete mit Revision $OTM_RELEASE"

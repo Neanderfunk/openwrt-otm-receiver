@@ -79,6 +79,8 @@ erhaltener Konfiguration bleiben vorhandene Keys erhalten.
 OTM_EXTRA_PACKAGES="tcpdump-mini" ./build.sh
 ```
 
+Mitschnitt der Frames auf einen USB-Stick: Paket `otm-capture-usb`, siehe [capture-usb.md](capture-usb.md).
+
 Die Pakete kommen aus den OpenWrt-Feeds und landen im ROM statt später im Overlay; `-paket`
 nimmt eines heraus. Welche drin sind, steht danach in `/etc/otm-build-info`
 (`extra_packages=`).

@@ -78,7 +78,7 @@ Alles, was wir selbst bauen und betreiben, liegt in **einem** Repo,
 |---|---|
 | Build für die Router (SDK + ImageBuilder) | `build.sh`, `release.sh` |
 | Treiber-Patches (ath9k, regdb, mt76-Versuch) | `patches/openwrt-<version>/` |
-| Pakete fürs Image | `feed/` (`otm-bridge` mit `otm-uplink`, `otm-mgmt-vpn`, `otm-autoupdater`, `otm-spinor-unlock`) |
+| Pakete fürs Image | `feed/` (`otm-bridge` mit `otm-uplink`, `otm-mgmt-vpn`, `otm-autoupdater`, `otm-spinor-unlock`; nur für Selbstbauer `otm-capture-usb`) |
 | Grundkonfiguration der Images | `files/` |
 | Gegenstelle: fastd, Netz, Firewall, dnsmasq, mosquitto, otm-stats | `mgmt-vpn/server/` (Einrichtung `install.sh`) |
 | Grafana: Datenquelle VictoriaMetrics, Dashboards | `mgmt-vpn/server/grafana/` (Einrichtung `install-grafana.sh`) |

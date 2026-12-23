@@ -1,0 +1,213 @@
+#!/bin/sh
+# otm-capture - traegt die Mitschnitte der otm-bridge aus dem RAM auf einen
+# USB-Stick (FAT).
+#
+#   otm-capture run      Dienst (procd)
+#   otm-capture flush    fertige Dateien sofort schreiben
+#   otm-capture status   Puffer und Stick anzeigen
+#
+# Der Stick ist nur waehrend des Schreibens eingehaengt: Ein Stromausfall oder
+# Abziehen trifft ihn so fast immer sauber ausgehaengt. Geschrieben wird nur nach
+# otm-capture/<Tag>/, nie ins Wurzelverzeichnis. Der Einhaengepunkt liegt in
+# tmpfs, und vor jedem Schreiben wird geprueft, dass dort wirklich der Stick
+# haengt: In den internen Flash kann so nichts geraten.
+
+. /lib/functions.sh
+
+BUF=/tmp/otm-capture
+# echter Pfad, kein Symlink (/var/run): er wird mit /proc/mounts verglichen
+MNT=/tmp/otm-capture-usb
+LOCK=/var/lock/otm-capture
+LETZTE=/var/run/otm-capture.meldung
+
+config_load otm-capture
+config_get interval main interval   900
+config_get buffer   main buffer_kb  4096
+config_get reserve  main reserve_mb 32
+
+log() { logger -t otm-capture "$*"; }
+# Zustand nur melden, wenn er sich aendert (sonst alle paar Minuten eine Zeile)
+melde() {
+	[ "$(cat "$LETZTE" 2>/dev/null)" = "$*" ] && return
+	echo "$*" > "$LETZTE"
+	log "$*"
+}
+
+fertig() { ls "$BUF"/*.pcap 2>/dev/null; }
+
+# Partitionen vor ganzen Platten; nur, was am USB haengt
+sticks() {
+	local d n
+	for n in partition disk; do
+		for d in /sys/class/block/sd*; do
+			[ -e "$d" ] || continue
+			case "$(readlink -f "$d")" in */usb*) ;; *) continue ;; esac
+			if [ -e "$d/partition" ]; then [ $n = partition ]; else [ $n = disk ]; fi && echo "${d##*/}"
+		done
+	done
+}
+
+# Haengt $1 beschreibbar an $MNT?
+haengt() { grep -q "^/dev/$1 $MNT vfat rw," /proc/mounts; }
+aushaengen() {
+	grep -q " $MNT " /proc/mounts || return 0
+	umount "$MNT" 2>/dev/null && return 0
+	sleep 1
+	umount "$MNT" 2>/dev/null || { umount -l "$MNT"; return 1; }
+}
+
+# n Bytes ab Offset als Dezimalzahlen
+bytes() { dd if="/dev/$1" bs=1 skip="$2" count="$3" 2>/dev/null | hexdump -v -e '1/1 "%u "'; }
+
+# Wurde der Stick beim Schreiben getrennt (Stromausfall), ist das FAT unvollstaendig,
+# und Weiterschreiben belegte Cluster doppelt. Linux merkt sich das im Bootsektor;
+# dann vor dem Schreiben reparieren.
+pruefen() {
+	local o=37 kb alt="" f
+	[ "$(dd if="/dev/$1" bs=1 skip=82 count=5 2>/dev/null)" = FAT32 ] && o=65
+	set -- "$1" $(bytes "$1" $o 1)
+	[ $((${2:-0} & 1)) = 1 ] || return 0
+	# fsck.fat haelt beide FATs und eine Cluster-Tabelle im RAM
+	if [ $o = 65 ]; then
+		set -- "$1" $(bytes "$1" 36 4)
+		kb=$((($2 + $3 * 256 + $4 * 65536) * 3 / 2 + 4096))
+		if [ "$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)" -lt $kb ]; then
+			melde "stick $1: not cleanly removed, too little RAM to check it, please check on a PC"
+			return 0
+		fi
+	fi
+	mount -t vfat -o ro "/dev/$1" "$MNT" 2>/dev/null || return 0
+	alt=" $(cd "$MNT" && echo FSCK*.REC) "
+	aushaengen
+	log "stick $1: not cleanly removed, checking"
+	fsck.fat -a "/dev/$1" >/dev/null 2>&1
+	[ $? -le 1 ] || log "stick $1: check failed"
+	# fsck.fat legt Bruchstuecke ins Wurzelverzeichnis: nur die neuen wieder weg
+	mount -t vfat -o noatime "/dev/$1" "$MNT" 2>/dev/null || return 0
+	for f in "$MNT"/FSCK*.REC; do
+		[ -f "$f" ] || continue
+		case "$alt" in *" ${f##*/} "*) ;; *) rm -f "$f" ;; esac
+	done
+	aushaengen
+}
+
+frei_kb() { df -k "$MNT" | awk 'NR > 1 { f = $(NF - 2) } END { print f + 0 }'; }
+
+# Aelteste Mitschnitte loeschen, bis $1 KB plus Reserve frei sind
+platz() {
+	local tag alt n=0
+	while [ "$(frei_kb)" -lt $(($1 + reserve * 1024)) ]; do
+		tag=$(ls "$MNT/otm-capture" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | head -n 1)
+		[ -n "$tag" ] || return 1
+		alt=$(ls "$MNT/otm-capture/$tag" | grep '\.pcap$' | head -n 1)
+		if [ -n "$alt" ]; then
+			rm -f "$MNT/otm-capture/$tag/$alt" || return 1
+			n=$((n + 1))
+		else
+			# leer oder fremde Dateien: leeres Verzeichnis weg, sonst aufhoeren
+			rmdir "$MNT/otm-capture/$tag" 2>/dev/null || return 1
+		fi
+	done
+	[ $n = 0 ] || log "stick full, removed $n oldest files"
+	return 0
+}
+
+schreibe() { # geraet; setzt $geschrieben
+	local f b tag ziel i kb
+	geschrieben=""
+	# Reste eines abgebrochenen Schreibvorgangs
+	rm -f "$MNT"/otm-capture/2*/*.tmp
+	kb=$(du -ck $dateien | awk 'END { print $1 }')
+	platz "$kb" || { melde "stick $1: not enough space"; return 1; }
+	for f in $dateien; do
+		haengt "$1" || { melde "stick $1: gone or read-only, repair it on a PC"; return 1; }
+		b=${f##*/}; b=${b%.pcap}
+		tag=$(echo "$b" | sed 's/^\(....\)\(..\)\(..\)-.*/\1-\2-\3/')
+		# Uhr noch nicht gestellt: im Namen vermerken
+		[ -e /var/state/otm-bridge-time ] || b="$b-notime"
+		mkdir -p "$MNT/otm-capture/$tag" || return 1
+		ziel="$MNT/otm-capture/$tag/$b"
+		i=0
+		while [ -e "$ziel${i#0}.pcap" ]; do i=$((i - 1)); done
+		ziel="$ziel${i#0}"
+		if cp "$f" "$ziel.tmp" 2>/dev/null && fsync "$ziel.tmp" 2>/dev/null && mv "$ziel.tmp" "$ziel.pcap"; then
+			geschrieben="$geschrieben $f"
+		else
+			rm -f "$ziel.tmp" 2>/dev/null
+			melde "stick $1: write error"
+			return 1
+		fi
+	done
+}
+
+leeren() {
+	local d ok=1 da="" w=0
+	dateien=$(fertig)
+	[ -n "$dateien" ] || return 0
+	# ein anderer Lauf schreibt gerade (flush beim Neustart): warten
+	until mkdir "$LOCK" 2>/dev/null; do
+		w=$((w + 1)); [ $w -gt 30 ] && return 1
+		sleep 1
+	done
+	trap 'aushaengen; rmdir "$LOCK" 2>/dev/null' EXIT
+	mkdir -p "$MNT"
+	aushaengen
+	for d in $(sticks); do
+		da=1
+		pruefen "$d"
+		mount -t vfat -o noatime "/dev/$d" "$MNT" 2>/dev/null || continue
+		haengt "$d" || { aushaengen; continue; }
+		ok=2
+		schreibe "$d" && ok=0
+		sync
+		# erst aus dem RAM loeschen, wenn der Stick sauber ausgehaengt und noch da ist
+		if aushaengen && [ -e "/sys/class/block/$d" ]; then
+			[ -n "$geschrieben" ] && rm -f $geschrieben
+		else
+			ok=2
+		fi
+		[ $ok = 0 ] && melde "writing to stick $d"
+		break
+	done
+	[ $ok = 1 ] && { [ -n "$da" ] && melde "cannot mount stick (needs FAT and must not be mounted elsewhere)" || melde "no USB stick, keeping the last ${buffer} KB in RAM"; }
+	rmdir "$LOCK"
+	trap - EXIT
+	return $ok
+}
+
+# Laufende Befehle (cp, sync) noch beenden, dann aushaengen (trap EXIT in leeren)
+trap 'exit 1' TERM INT
+warte() { sleep "$1" & wait $!; }
+
+case "$1" in
+run)
+	rmdir "$LOCK" 2>/dev/null
+	rm -f "$LETZTE"
+	zuletzt=0
+	while :; do
+		jetzt=$(cut -d. -f1 /proc/uptime)
+		f=$(fertig)
+		if [ -n "$f" ]; then
+			kb=$(du -ck $f | awk 'END { print $1 }')
+			# Bridge schliesst Dateien alle $interval Sekunden; bei viel Verkehr frueher.
+			# Klappt es nicht (kein Stick), jede Minute wieder versuchen.
+			if [ $((jetzt - zuletzt)) -ge "$interval" ] || [ "$kb" -ge $((buffer / 2)) ]; then
+				leeren && zuletzt=$jetzt || warte 40
+			fi
+		fi
+		warte 20
+	done
+	;;
+flush)
+	leeren
+	;;
+status)
+	echo "Puffer: $(fertig | wc -l) fertige Dateien, $(du -sk $BUF 2>/dev/null | cut -f1) von $buffer KB"
+	echo "Stick:  $(s=$(sticks); echo ${s:-keiner})"
+	echo "Zuletzt: $(cat "$LETZTE" 2>/dev/null)"
+	;;
+*)
+	echo "Aufruf: otm-capture [status|flush]" >&2
+	exit 2
+	;;
+esac
